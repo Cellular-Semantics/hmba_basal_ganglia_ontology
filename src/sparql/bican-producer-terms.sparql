@@ -1,0 +1,22 @@
+# CL terms owned by BICAN producers: other producers' (WMBO) and BGO's own.
+# CL's base re-exports them at whatever producer release CL last refreshed, and BOT
+# extraction pulls all of them in through their EquivalentClasses (cell and
+# 'has exemplar data' value <cell set>). BGO owns its own terms and uses no WMBO term, so
+# they are removed from the CL mirror before extraction. Add a subset (and range) per producer.
+PREFIX owl: <http://www.w3.org/2002/07/owl#>
+PREFIX oboInOwl: <http://www.geneontology.org/formats/oboInOwl#>
+
+SELECT DISTINCT ?term WHERE {
+  {
+    VALUES ?subset { <http://purl.obolibrary.org/obo/cl#BICAN_WMB> <http://purl.obolibrary.org/obo/cl#BICAN_HMBA_BG> }
+    ?term oboInOwl:inSubset ?subset .
+  }
+  UNION
+  {
+    # Stopgap: the producers' ID sub-ranges (cl-idranges.owl), for CL releases made before
+    # the *-cl-comp.owl files carried the subset tags. Drop once such a release is mirrored.
+    ?term a owl:Class .
+    FILTER (strstarts(str(?term), "http://purl.obolibrary.org/obo/CL_430")
+            || strstarts(str(?term), "http://purl.obolibrary.org/obo/CL_431"))
+  }
+}

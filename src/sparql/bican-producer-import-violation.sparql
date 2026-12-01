@@ -1,0 +1,14 @@
+# Fail if the CL import still says anything about a BICAN producer's CL term (WMBO, BGO:
+# subset or ID range). Such axioms would be an older copy of the owner's.
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX oboInOwl: <http://www.geneontology.org/formats/oboInOwl#>
+
+SELECT DISTINCT ?term ?property WHERE {
+  ?term ?property ?value .
+  FILTER (isIRI(?term) && ?property != rdf:type)
+  FILTER (strstarts(str(?term), "http://purl.obolibrary.org/obo/CL_430")
+          || strstarts(str(?term), "http://purl.obolibrary.org/obo/CL_431")
+          || EXISTS { ?term oboInOwl:inSubset ?s
+                      FILTER (?s IN (<http://purl.obolibrary.org/obo/cl#BICAN_WMB>,
+                                     <http://purl.obolibrary.org/obo/cl#BICAN_HMBA_BG>)) })
+}

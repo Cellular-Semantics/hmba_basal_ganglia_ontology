@@ -22,6 +22,9 @@ from base_id_factory import BaseIdFactory
 
 # Allocate IDs starting from CL_4310000
 ID_RANGE_BASE = 4310000
+# Last ID of this project's registered sub-range in cl-idranges.owl. Minting past it would
+# collide with another BICAN producer's terms.
+ID_RANGE_MAX = 4319999
 
 
 class CLIdFactory(BaseIdFactory):
@@ -51,6 +54,9 @@ class CLIdFactory(BaseIdFactory):
             self.class_ranges[labelset] = id_range
             id_range = id_range + int(sum(1 for node in taxonomy['annotations'] if node['labelset'] == labelset) * 1.15)  # %15 more than the number of nodes
             id_range = self.round_up_to_nearest(id_range, 1)
+        if id_range - 1 > ID_RANGE_MAX:
+            raise ValueError(f"CL id allocation needs {ID_RANGE_BASE}-{id_range - 1}, beyond the "
+                             f"registered range end {ID_RANGE_MAX} (cl-idranges.owl)")
 
         # print(self.class_ranges)
 
@@ -67,6 +73,9 @@ class CLIdFactory(BaseIdFactory):
         """
         node_id, labelset = self.parse_accession_id(accession_id)
         cl_id = self.class_ranges[labelset] + node_id
+        if not ID_RANGE_BASE <= cl_id <= ID_RANGE_MAX:
+            raise ValueError(f"CL id {cl_id} for {accession_id} is outside the registered range "
+                             f"{ID_RANGE_BASE}-{ID_RANGE_MAX} (cl-idranges.owl)")
 
         return str(cl_id).zfill(7)
 
