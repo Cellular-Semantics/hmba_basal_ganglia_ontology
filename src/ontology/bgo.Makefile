@@ -92,11 +92,21 @@ $(PATTERNDIR)/data/default/%_evidence_marker_set.txt: $(PATTERNDIR)/data/default
 $(TMPDIR)/%_class.tsv: ../patterns/data/default/%_class_base.tsv ../patterns/data/default/%_class_curation.tsv
 	python ../scripts/template_runner.py modifier --merge -i=$< -i2=$(word 2, $^) -o=$@
 
-# override to remove own terms from imports
+# BICAN producers' CL terms (WMBO CL_430..., BGO's own CL_431...) as listed by subset/range
+# in the CL mirror. Removed before extraction: BOT would otherwise pull every WMBO term in
+# through its EquivalentClasses, as an older copy than WMBO's own.
+# Queries the CL mirror only (the terms come from CL); querying merged.owl needs far more memory.
+$(TMPDIR)/bican_producer_terms.txt: $(MIRRORDIR)/cl.owl | $(TMPDIR)
+	$(ROBOT) query -i $< --query ../sparql/bican-producer-terms.sparql $@.tsv && \
+	tail -n +2 $@.tsv | tr -d '<>' | sed '/^$$/d' > $@ && rm $@.tsv && \
+	test -s $@
+
+# override to remove own terms (and other BICAN producers' terms) from imports
 $(IMPORTDIR)/merged_import.owl: $(MIRRORDIR)/merged.owl $(ALL_TERMS) \
-				$(IMPORTSEED) | all_robot_plugins
+				$(IMPORTSEED) $(TMPDIR)/bican_producer_terms.txt | all_robot_plugins
 	python $(SCRIPTSDIR)/own_terms_cleaner.py --output $(TMPDIR)/own_terms.txt
 	$(ROBOT) merge --input $< \
+		 remove --term-file $(TMPDIR)/bican_producer_terms.txt \
 		 remove --select "<http://www.informatics.jax.org/marker/MGI:*>" \
 		 remove --select "<http://purl.obolibrary.org/obo/OBA_*>" \
 		 remove --select "<http://purl.obolibrary.org/obo/ENVO_*>" \
@@ -117,6 +127,7 @@ $(IMPORTDIR)/merged_import.owl: $(MIRRORDIR)/merged.owl $(ALL_TERMS) \
 		               --subset-decls true --synonym-decls true \
 		 repair --merge-axiom-annotations true \
 		 $(ANNOTATE_CONVERT_FILE)
+	$(ROBOT) verify -i $@ --queries ../sparql/bican-producer-import-violation.sparql -O $(REPORTDIR)
 
 # hard wiring for now.  Work on patsubst later
 mirror/genedb.owl: ../templates/genedb.tsv .FORCE
@@ -306,6 +317,7 @@ $(RELEASEDIR)/$(ONT)-cl-comp.owl: $(ONT)-pcl-comp.owl $(TMPDIR)/cl_extract_terms
 		--update ../sparql/delete_multiple_gene_labels.ru \
 		merge -i $(TMPDIR)/cl_individuals.owl \
 		merge -i bgo-cl-edit.owl \
+		query --update ../sparql/add-producer-subset.ru \
 		--output $@
 	$(ROBOT) verify -i $@ --queries ../sparql/cl-comp-orphan-violation.sparql -O $(REPORTDIR)
 
